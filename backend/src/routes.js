@@ -1,8 +1,16 @@
 const express = require("express");
 const { pool, checkDatabase } = require("./db");
-const { getMqttStatus } = require("./mqtt");
+const { getMqttStatus, pingMega } = require("./mqtt");
 
 const router = express.Router();
+
+router.post("/mega/ping", async (_req, res, next) => {
+  try {
+    const result = await pingMega();
+    const statusCodes = { ok: 200, busy: 429, unavailable: 503, timeout: 504 };
+    res.status(statusCodes[result.status]).json(result);
+  } catch (error) { next(error); }
+});
 
 function getLimit(value) {
   const parsed = Number.parseInt(value || "100", 10);

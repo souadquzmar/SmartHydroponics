@@ -1,4 +1,5 @@
 #include "uart_mega.h"
+#include <string.h>
 
 static const unsigned long UART_INTERVAL_MS = 2000UL;
 static unsigned long lastSend = 0;
@@ -39,7 +40,38 @@ void uartNotifyPumpOn(const char* pumpName) {
   Serial.println(F("UART alert: pump ON"));
 }
 
+// Accept only a complete PING frame followed by a newline.
+static void readCommands() {
+  static char frame[21];
+  static size_t length = 0;
+  static bool overflow = false;
+
+  while (Serial1.available()) {
+    const char incoming = Serial1.read();
+    if (incoming == '\n') {
+      bool valid = !overflow && length == sizeof(frame) && memcmp(frame, "PING,", 5) == 0;
+      for (size_t i = 5; valid && i < length; i++) {
+        const char c = frame[i];
+        valid = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+      }
+      if (valid) {
+        Serial1.print(F("PONG,"));
+        Serial1.write(reinterpret_cast<const uint8_t*>(frame + 5), sizeof(frame) - 5);
+        Serial1.println();
+      }
+      length = 0;
+      overflow = false;
+    } else if (length < sizeof(frame)) {
+      frame[length++] = incoming;
+    } else {
+      overflow = true;
+    }
+  }
+}
+
+
 void uartUpdate(const HydroTelemetry &d) {
+  readCommands();
   if (!initialized) {
     previousFan = d.fanOn;
     previousWaterKnown = d.waterLevelAvailable;

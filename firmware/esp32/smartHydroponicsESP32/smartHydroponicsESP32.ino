@@ -160,6 +160,30 @@ void updateWiFi() {
 // MQTT
 // =====================================================
 
+constexpr size_t COMMAND_ID_LENGTH = 16;
+
+bool validCommandId(const char* id, size_t length) {
+  if (length != COMMAND_ID_LENGTH) return false;
+  for (size_t i = 0; i < length; i++) {
+    const char c = id[i];
+    if (!(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'f')) return false;
+  }
+  return true;
+}
+
+void forwardCommand(char* topic, byte* payload, unsigned int length) {
+  const char* frame = reinterpret_cast<const char*>(payload);
+  constexpr size_t prefixLength = 5;
+  if (strcmp(topic, TOPIC_COMMANDS) != 0 ||
+      length != prefixLength + COMMAND_ID_LENGTH ||
+      memcmp(frame, "PING,", prefixLength) != 0 ||
+      !validCommandId(frame + prefixLength, length - prefixLength)) return;
+
+  Serial2.write(payload, length);
+  Serial2.write('\n');
+}
+
+
 bool connectMQTT() {
 
   if (WiFi.status() != WL_CONNECTED) {
@@ -181,6 +205,12 @@ bool connectMQTT() {
   if (connected) {
 
     Serial.println("[MQTT] Connected!");
+
+    if (!mqttClient.subscribe(TOPIC_COMMANDS, 0)) {
+      Serial.println("[MQTT] Command subscription could not be sent");
+      mqttClient.disconnect();
+      return false;
+    }
 
     mqttClient.publish(
       TOPIC_STATUS,
@@ -259,6 +289,12 @@ void publishMegaMessage(const char* message) {
 // =====================================================
 
 void processMessage(const char* message) {
+
+  if (strncmp(message, "PONG,", 5) == 0 &&
+      validCommandId(message + 5, strlen(message + 5))) {
+    mqttClient.publish(TOPIC_COMMAND_REPLY, message);
+    return;
+  }
 
   // Forward the original message to MQTT.
   publishMegaMessage(message);
@@ -372,6 +408,7 @@ void setup() {
     MQTT_BROKER_PORT
   );
 
+  mqttClient.setCallback(forwardCommand);
   mqttClient.setKeepAlive(20);
   mqttClient.setSocketTimeout(2);
   mqttClient.setBufferSize(512);

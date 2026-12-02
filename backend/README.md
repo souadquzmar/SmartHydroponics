@@ -7,10 +7,10 @@ Node.js + Express + MQTT.js + MySQL backend.
 - Subscribes to `greenhouse/#` on your existing Mosquitto broker.
 - Parses the Mega's comma-separated `DATA`, `INFO`, and `ALERT` messages.
 - Stores telemetry readings, events, and alerts in MySQL.
-- Exposes read-only REST endpoints for the future web/mobile application.
+- Exposes telemetry and diagnostic REST endpoints for the future web/mobile application.
 - Tracks MQTT connection state and the latest ESP32 system status.
 
-**It does not send commands to the Mega or ESP32.** Remote control is intentionally excluded until command validation and hardware safety rules are designed.
+A diagnostic ping verifies the command path through the ESP32 to the Mega and back.
 
 ## 1. Requirements
 
@@ -92,7 +92,27 @@ Events and alerts are stored as their original message text, together with topic
 | GET | `/api/alerts?limit=100` | Recent ALERT messages |
 | GET | `/api/system/status` | Latest retained ESP32 status and MQTT connection |
 
-All endpoints are read-only in this first milestone.
+## Verify the ESP32–Mega UART link
+
+The backend publishes `PING,<id>` to `greenhouse/commands`. The ESP32 subscribes, writes the command to the Mega over UART, and publishes the Mega's `PONG,<id>` reply to `greenhouse/commands/reply`. Allow the backend to publish commands and subscribe to replies, and the ESP32 to subscribe to commands and publish replies in your Mosquitto ACL. Both messages use QoS 0 and are sent without retention.
+
+Wire the boards for 9600 baud, 8 data bits, no parity, and one stop bit. Use a UART-compatible 5 V / 3.3 V level shifter for the signal lines and connect both grounds.
+
+| Source | Destination |
+|---|---|
+| Mega D18 (TX1, 5 V) | ESP32 GPIO16 (RX2, 3.3 V) |
+| ESP32 GPIO17 (TX2, 3.3 V) | Mega D19 (RX1, 5 V) |
+| Mega GND | ESP32 GND |
+
+With both firmware sketches uploaded and the backend running, call the endpoint:
+
+```bash
+curl -X POST http://127.0.0.1:3000/api/mega/ping
+```
+
+HTTP 200 with `status: "ok"` and a `requestId` confirms a matching reply from the Mega. HTTP 503 means the backend's MQTT command path is unavailable. HTTP 504 means no matching reply arrived within five seconds. HTTP 429 means another ping is in progress. The ping has no effect on greenhouse controls.
+
+
 
 ## Notes
 

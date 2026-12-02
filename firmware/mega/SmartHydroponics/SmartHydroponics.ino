@@ -1,6 +1,6 @@
 // ===========================================================================
 //  SmartHydroponics - Arduino Mega main (full system)
-//  Circulation pump + flow, DS18B20, TDS, pH, automatic dosing (3 pumps),
+//  Timed circulation pump + synchronized air pump + flow, DS18B20, TDS, pH, automatic dosing (3 pumps),
 //  LED lighting, DHT22 + fan, water heater, and UART telemetry to the ESP32.
 //
 //  Mega TX1 (pin 18) -> ESP32 RX2 (GPIO16)   [5 V -> 3.3 V: use a divider!]
@@ -175,6 +175,7 @@ void printStatus() {
   Serial.print(F(" ON:"));
   bool any = false;
   addOn(telemetry.pumpOn, "CIRC", any);
+  addOn(isAirPumpRunning(), "AIRPUMP", any);
   addOn(dose != DP_NONE, pumpName(dose), any);
   addOn(telemetry.heaterOn, "HEATER", any);
   addOn(telemetry.fanOn, "FAN", any);
@@ -245,6 +246,13 @@ void loop() {
 
   // --- dosing ---
   const bool flowOK = isPumpRunning() && isFlowConfirmedForDosing();
+  // The pump is now timer-controlled. A scheduled OFF period is NOT a flow fault:
+  // re-arm the "wait for confirmed flow" logic so the doser holds quietly instead
+  // of latching a lockout, and so no FLOW_LOST alert is sent.
+  if (DOSING_ENABLED && !isPumpScheduledOn()) {
+    flowEverConfirmed = false;
+    prevFlowOK = false;
+  }
   if (DOSING_ENABLED) {
     if (flowOK && !prevFlowOK) { flowEverConfirmed = true; uartDoser("INFO", "FLOW_OK"); }
     if (!flowOK && prevFlowOK) uartDoser("ALERT", "FLOW_LOST");

@@ -1,10 +1,44 @@
 const mqtt = require("mqtt");
+const { randomBytes } = require("node:crypto");
 const config = require("./config");
 const { pool } = require("./db");
 
 let client;
 let connected = false;
 let lastMessageAt = null;
+let commandReady = false;
+let pendingPing;
+
+const COMMAND_TOPIC = "greenhouse/commands";
+const REPLY_TOPIC = "greenhouse/commands/reply";
+
+function finishPing(result) {
+  if (!pendingPing) return;
+  const { timer, resolve } = pendingPing;
+  pendingPing = undefined;
+  clearTimeout(timer);
+  resolve(result);
+}
+
+function pingMega() {
+  if (!client?.connected || !commandReady) return Promise.resolve({ status: "unavailable" });
+  if (pendingPing) return Promise.resolve({ status: "busy" });
+
+  const id = randomBytes(8).toString("hex");
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => finishPing({ status: "timeout" }), 5000);
+    pendingPing = { id, resolve, timer };
+    client.publish(COMMAND_TOPIC, `PING,${id}`, { qos: 0, retain: false }, (error) => {
+      if (error && pendingPing?.id === id) finishPing({ status: "unavailable" });
+    });
+  });
+}
+
+function markDisconnected() {
+  connected = false;
+  commandReady = false;
+  finishPing({ status: "unavailable" });
+}
 
 function parseKeyValueMessage(raw) {
   const parts = raw.split(",");
@@ -83,6 +117,13 @@ async function handleMessage(topic, payload) {
   if (!raw) return;
   lastMessageAt = new Date();
 
+  if (topic === REPLY_TOPIC) {
+    if (pendingPing && raw === `PONG,${pendingPing.id}`) {
+      finishPing({ status: "ok", requestId: pendingPing.id });
+    }
+    return;
+  }
+
   const { type, values } = parseKeyValueMessage(raw);
 
   if (topic === "greenhouse/system/status") {
@@ -117,6 +158,8 @@ function startMqtt() {
     password: config.mqtt.password,
     clientId: `${config.mqtt.clientId}-${process.pid}`,
     clean: true,
+    queueQoSZero: false,
+    resubscribe: false,
     reconnectPeriod: 3000,
     connectTimeout: 10000
   });
@@ -128,15 +171,19 @@ function startMqtt() {
       if (error) console.error("[MQTT] Subscribe failed:", error.message);
       else console.log(`[MQTT] Subscribed to ${config.mqtt.topic}`);
     });
+    client.subscribe(REPLY_TOPIC, { qos: 0 }, (error, granted) => {
+      commandReady = Boolean(!error && client.connected && granted?.[0]?.qos === 0);
+      if (!commandReady) console.error("[MQTT] Command reply subscription failed");
+    });
   });
 
   client.on("reconnect", () => {
-    connected = false;
+    markDisconnected();
     console.log("[MQTT] Reconnecting...");
   });
 
-  client.on("close", () => { connected = false; });
-  client.on("offline", () => { connected = false; });
+  client.on("close", markDisconnected);
+  client.on("offline", markDisconnected);
   client.on("error", (error) => console.error("[MQTT] Error:", error.message));
 
   client.on("message", (topic, payload) => {
@@ -153,7 +200,8 @@ function getMqttStatus() {
 }
 
 function stopMqtt() {
+  markDisconnected();
   if (client) client.end(true);
 }
 
-module.exports = { startMqtt, stopMqtt, getMqttStatus };
+module.exports = { startMqtt, stopMqtt, getMqttStatus, pingMega };

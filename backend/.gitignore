@@ -16,3 +16,5 @@ node_modules/
 # Build outputs
 dist/
 build/
+# Local Flutter SDK
+/flutter/

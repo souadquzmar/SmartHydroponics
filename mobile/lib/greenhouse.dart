@@ -315,7 +315,40 @@ class _GreenhouseDashboardState extends State<GreenhouseDashboard> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  TextButton.icon(
+                    onPressed: () =>
+                        context.go('/greenhouse/${widget.id}/history'),
+                    icon: const Icon(Icons.show_chart),
+                    label: const Text('Sensor history'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        context.go('/greenhouse/${widget.id}/actuators'),
+                    icon: const Icon(Icons.power_outlined),
+                    label: const Text('Actuators'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        context.go('/greenhouse/${widget.id}/alerts'),
+                    icon: const Icon(Icons.notifications_outlined),
+                    label: const Text('Alerts'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => context.go('/account'),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Account'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               color: Colors.white,
               child: Padding(

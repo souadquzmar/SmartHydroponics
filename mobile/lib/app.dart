@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'greenhouse.dart';
+import 'monitoring_screens.dart';
 import 'session.dart';
 
 class HydroponicsApp extends StatefulWidget {
@@ -24,8 +27,9 @@ class _HydroponicsAppState extends State<HydroponicsApp> {
       final session = widget.session;
       if (session.restoring || session.restoreFailed) return null;
       final path = state.uri.path;
-      if (session.username == null) return path == '/login' ? null : '/login';
-      return path == '/' || path == '/login' ? '/greenhouse' : null;
+      final accountEntry = path == '/login' || path == '/register';
+      if (session.username == null) return accountEntry ? null : '/login';
+      return path == '/' || accountEntry ? '/greenhouse' : null;
     },
     routes: [
       GoRoute(
@@ -36,6 +40,16 @@ class _HydroponicsAppState extends State<HydroponicsApp> {
         path: '/login',
         builder: (context, state) =>
             startupOr(() => _Login(session: widget.session)),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) =>
+            startupOr(() => _Register(session: widget.session)),
+      ),
+      GoRoute(
+        path: '/account',
+        builder: (context, state) =>
+            startupOr(() => AccountSettings(session: widget.session)),
       ),
       GoRoute(
         path: '/greenhouse',
@@ -53,6 +67,36 @@ class _HydroponicsAppState extends State<HydroponicsApp> {
               ),
             ),
             routes: [
+              GoRoute(
+                path: 'history',
+                builder: (context, state) => startupOr(
+                  () => SensorHistory(
+                    key: ValueKey(state.pathParameters['id']),
+                    session: widget.session,
+                    id: state.pathParameters['id']!,
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: 'actuators',
+                builder: (context, state) => startupOr(
+                  () => ActuatorActivity(
+                    key: ValueKey(state.pathParameters['id']),
+                    session: widget.session,
+                    id: state.pathParameters['id']!,
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: 'alerts',
+                builder: (context, state) => startupOr(
+                  () => GreenhouseAlerts(
+                    key: ValueKey(state.pathParameters['id']),
+                    session: widget.session,
+                    id: state.pathParameters['id']!,
+                  ),
+                ),
+              ),
               GoRoute(
                 path: 'plants',
                 builder: (context, state) => startupOr(
@@ -250,6 +294,152 @@ class _LoginState extends State<_Login> {
               FilledButton(
                 onPressed: submitting ? null : submit,
                 child: Text(submitting ? 'Signing in…' : 'Sign in'),
+              ),
+              TextButton(
+                onPressed: submitting ? null : () => context.go('/register'),
+                child: const Text('Create account'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Register extends StatefulWidget {
+  const _Register({required this.session});
+  final SessionController session;
+
+  @override
+  State<_Register> createState() => _RegisterState();
+}
+
+class _RegisterState extends State<_Register> {
+  final username = TextEditingController();
+  final password = TextEditingController();
+  final confirmation = TextEditingController();
+  bool saving = false;
+  bool complete = false;
+  String? error;
+
+  @override
+  void dispose() {
+    username.dispose();
+    password.dispose();
+    confirmation.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (saving) return;
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{2,79}$')
+        .hasMatch(username.text.trim())) {
+      setState(
+        () => error = 'Enter a username with 3–80 letters, numbers, dots, dashes, or underscores.',
+      );
+      return;
+    }
+    if (password.text.length < 12 || utf8.encode(password.text).length > 72) {
+      setState(
+        () => error = 'Use at least 12 characters and at most 72 UTF-8 bytes for your password.',
+      );
+      return;
+    }
+    if (password.text != confirmation.text) {
+      setState(() => error = 'The passwords do not match.');
+      return;
+    }
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await widget.session.register(username.text, password.text);
+      if (mounted) setState(() => complete = true);
+    } on ApiError catch (failure) {
+      if (mounted) {
+        setState(
+          () => error = switch (failure.status) {
+            409 => 'That username is already in use.',
+            429 => 'Too many attempts. Try again later.',
+            _ => 'Could not create your account. Check the form and try again.',
+          },
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'Could not connect to the greenhouse server.');
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _Page(
+    child: Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                complete ? 'Account created' : 'Create account',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 16),
+              if (complete)
+                const Text(
+                  'A greenhouse administrator can grant this account access.',
+                )
+              else ...[
+                TextField(
+                  controller: username,
+                  autofillHints: const [AutofillHints.newUsername],
+                  decoration: const InputDecoration(labelText: 'Username'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.newPassword],
+                  decoration: const InputDecoration(
+                    labelText: 'Password',
+                    helperText: 'At least 12 characters',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmation,
+                  obscureText: true,
+                  onSubmitted: (_) => submit(),
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm password',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (error != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: saving ? null : submit,
+                  child: Text(saving ? 'Creating account…' : 'Create account'),
+                ),
+              ],
+              TextButton(
+                onPressed: saving ? null : () => context.go('/login'),
+                child: const Text('Back to sign in'),
               ),
             ],
           ),

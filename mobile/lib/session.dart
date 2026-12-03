@@ -16,6 +16,8 @@ class ApiClient {
 
   Uri get origin => _origin;
 
+  Future<Map<String, dynamic>> patch(String path) => _request('PATCH', path);
+
   Future<Map<String, dynamic>> put(String path, Map<String, dynamic> body) =>
       _request('PUT', path, body);
 
@@ -76,6 +78,13 @@ class SessionController extends ChangeNotifier {
     }
   }
 
+  Future<void> register(String username, String password) async {
+    await _api.post('auth/register', {
+      'username': username.trim(),
+      'password': password,
+    });
+  }
+
   Future<void> signIn(String username, String password) async {
     final result = await _api.post('auth/login', {
       'username': username.trim(),
@@ -102,6 +111,9 @@ class SessionController extends ChangeNotifier {
 
   Future<Map<String, dynamic>> put(String path, Map<String, dynamic> body) =>
       _withSession(() => _api.put(path, body));
+
+  Future<Map<String, dynamic>> patch(String path) =>
+      _withSession(() => _api.patch(path));
 
   Future<Map<String, dynamic>> savePlants(
     String systemId,

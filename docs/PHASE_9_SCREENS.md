@@ -21,8 +21,12 @@ node src/simulate.js normal
 
 The simulator sends a sample before going offline, so a recent reading can appear while the simulated device reports offline. Starting the simulator does not change hardware controls.
 
-## Remaining screens
+## Monitoring and account screens
 
-Phase 9 continues with sensor history, actuator activity, and alert screens, followed by the remaining account/settings views. The backend APIs for monitoring are already available. iPhone Safari verification needs a reachable development URL and the phone.
+- **Sensor history** charts a selected reading over the last hour, 24 hours, 7 days, or 30 days. Use **Load more samples** to fetch the next page. Missing measurements stay visible in the sample list and break lines in the chart.
+- **Actuators** displays the last reported state and recent activity. Run `node src/simulate.js actuators` from the backend directory to generate a simulated pump transition.
+- **Alerts** shows active alerts by default and offers an all-alerts view. Owners and operators can acknowledge alerts. An acknowledgment records review, while recovery changes the condition to resolved.
+- **Account** shows your username and greenhouse access and lets you sign out. **Create account** is available from sign-in. A newly registered user needs a membership grant from the greenhouse administrator.
+- **iPhone Safari** verification needs a reachable HTTPS development URL and the phone.
 
-Verified: Flutter analysis, three tests, JavaScript web build, and an authenticated Chrome check at phone viewport size. A separate local simulated sample was verified in MySQL. The Socket.IO dependency reports a WASM dry-run warning, so the build uses the default JavaScript target.
+Verified: Flutter analysis, five tests, the JavaScript web build, and authenticated Chrome checks at phone viewport size. A local simulated sample and two simulated pump transitions were verified in MySQL. The Socket.IO dependency reports a WASM dry-run warning, so the build uses the default JavaScript target.

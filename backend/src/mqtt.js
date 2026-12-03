@@ -2,6 +2,7 @@ const mqtt = require("mqtt");
 const { randomBytes } = require("node:crypto");
 const config = require("./config");
 const { pool } = require("./db");
+const { ingestV1 } = require("./mqtt-v1");
 
 let client;
 let connected = false;
@@ -112,10 +113,15 @@ async function saveAlert(topic, raw, values) {
   );
 }
 
-async function handleMessage(topic, payload) {
+async function handleMessage(topic, payload, publishUpdate) {
   const raw = payload.toString("utf8").trim();
   if (!raw) return;
   lastMessageAt = new Date();
+
+  if (topic.startsWith("hydroponics/")) {
+    if (!await ingestV1(topic, payload, publishUpdate)) console.warn("[MQTT] Rejected invalid or unprovisioned v1 message");
+    return;
+  }
 
   if (topic === REPLY_TOPIC) {
     if (pendingPing && raw === `PONG,${pendingPing.id}`) {
@@ -152,7 +158,7 @@ async function handleMessage(topic, payload) {
   }
 }
 
-function startMqtt() {
+function startMqtt(publishUpdate = () => {}) {
   client = mqtt.connect(config.mqtt.url, {
     username: config.mqtt.username,
     password: config.mqtt.password,
@@ -175,6 +181,12 @@ function startMqtt() {
       commandReady = Boolean(!error && client.connected && granted?.[0]?.qos === 0);
       if (!commandReady) console.error("[MQTT] Command reply subscription failed");
     });
+    const v1Topics = ["telemetry", "status", "events", "actuators/state"].map((suffix) => `hydroponics/+/${suffix}`);
+    client.subscribe(v1Topics, { qos: 1 }, (error, granted) => {
+      if (error || granted?.length !== v1Topics.length || granted.some(({ qos }) => qos !== 1)) {
+        console.error("[MQTT] v1 QoS 1 subscription unavailable");
+      }
+    });
   });
 
   client.on("reconnect", () => {
@@ -186,11 +198,11 @@ function startMqtt() {
   client.on("offline", markDisconnected);
   client.on("error", (error) => console.error("[MQTT] Error:", error.message));
 
-  client.on("message", (topic, payload) => {
-    handleMessage(topic, payload).catch((error) => {
-      console.error(`[MQTT] Failed to process ${topic}:`, error.message);
-    });
-  });
+  client.handleMessage = ({ topic, payload }, done) => {
+    handleMessage(topic, payload, publishUpdate).catch((error) => {
+      console.error(`[MQTT] Failed to process ${topic}:`, error.code || error.message);
+    }).finally(() => done());
+  };
 
   return client;
 }

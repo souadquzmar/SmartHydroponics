@@ -34,7 +34,7 @@ flowchart LR
 
 The Mega owns local control and protection. The ESP32 owns Wi-Fi and device communication. The backend owns persistence, user and device identity, authorization, alerts, and advisory context. The initial frontend targets desktop Chrome and iPhone Safari. Flutter handles sign-in, dashboard, history, plant selection, and alerts. Actuator monitoring begins read-only.
 
-Phase 2 will define device-scoped MQTT JSON, authorization, API contracts, and the database design against the existing schema. Confirm which sensors are physically installed, the TDS conversion factor and EC units, the water-level representation, how light readings are calibrated, and the ESP32 network and broker location. The current firmware has a water-level unavailable state and emits TDS without a separate EC field in the telemetry frame.
+The local installation uses one greenhouse with a shared reservoir. TDS in ppm is the nutrient concentration reading from firmware through the dashboard. The current firmware marks water level unavailable. Verify fitted sensors, calibration, and the ESP32 broker location during hardware integration.
 
 ## Roadmap
 
@@ -51,3 +51,5 @@ Phase 2 will define device-scoped MQTT JSON, authorization, API contracts, and t
 11. Integrate the hardware and verify offline operation.
 12. Execute system tests and document actual outcomes.
 13. Prepare web deployment, documentation, and the graduation demonstration.
+
+Detailed contracts and the relational diagram are in the [Phase 2 design](PHASE_2_DESIGN.md).

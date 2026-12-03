@@ -10,6 +10,15 @@ const pool = mysql.createPool({
   timezone: "Z"
 });
 
+pool.on("connection", (connection) => {
+  connection.query("SET SESSION time_zone = '+00:00'", (error) => {
+    if (error) {
+      console.error("[DB] Could not initialize UTC session:", error.message);
+      connection.destroy();
+    }
+  });
+});
+
 async function checkDatabase() {
   const connection = await pool.getConnection();
   try {

@@ -12,11 +12,19 @@ module.exports = {
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || "127.0.0.1",
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:5173",
+  auth: {
+    secret: process.env.AUTH_JWT_SECRET || "",
+    origin: process.env.AUTH_ORIGIN || `http://127.0.0.1:${process.env.PORT || 3000}`,
+    secureCookie: process.env.NODE_ENV === "production" || process.env.AUTH_SECURE_COOKIE === "true",
+    legacySystemKey: process.env.LEGACY_SYSTEM_KEY || "greenhouse-001"
+  },
   mqtt: {
     url: required("MQTT_URL", "mqtt://127.0.0.1:1883"),
     username: required("MQTT_USERNAME"),
     password: required("MQTT_PASSWORD"),
     clientId: process.env.MQTT_CLIENT_ID || "hydroponic-backend",
+    timestampSkewMs: Number(process.env.MQTT_TIMESTAMP_SKEW_MS) > 0
+      ? Number(process.env.MQTT_TIMESTAMP_SKEW_MS) : 300000,
     topic: process.env.MQTT_TOPIC || "greenhouse/#"
   },
   db: {

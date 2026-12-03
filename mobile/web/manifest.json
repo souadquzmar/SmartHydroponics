@@ -1,0 +1,9 @@
+{
+  "name": "Smart Hydroponics",
+  "short_name": "Hydroponics",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F0F6F2",
+  "theme_color": "#103D31",
+  "description": "Smart Hydroponics greenhouse monitoring."
+}

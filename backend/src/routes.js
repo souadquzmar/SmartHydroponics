@@ -1,10 +1,18 @@
 const express = require("express");
 const { pool, checkDatabase } = require("./db");
 const { getMqttStatus, pingMega } = require("./mqtt");
+const { authRoutes, requireAuth, requireGreenhouse, trustedOrigin, listSystems } = require("./auth");
+const plantRoutes = require("./plants");
+const { monitoringRoutes } = require("./monitoring");
 
 const router = express.Router();
 
-router.post("/mega/ping", async (_req, res, next) => {
+router.use("/auth", authRoutes);
+router.get("/systems", requireAuth, listSystems);
+router.use(plantRoutes);
+router.use(monitoringRoutes);
+
+router.post("/mega/ping", trustedOrigin, requireGreenhouse(["OWNER", "OPERATOR"]), async (_req, res, next) => {
   try {
     const result = await pingMega();
     const statusCodes = { ok: 200, busy: 429, unavailable: 503, timeout: 504 };
@@ -34,14 +42,16 @@ router.get("/health", async (_req, res) => {
   });
 });
 
-router.get("/telemetry/latest", async (_req, res, next) => {
+const greenhouseMember = requireGreenhouse();
+
+router.get("/telemetry/latest", greenhouseMember, async (_req, res, next) => {
   try {
     const [rows] = await pool.query("SELECT * FROM telemetry ORDER BY received_at DESC, id DESC LIMIT 1");
     res.json({ data: rows[0] || null });
   } catch (error) { next(error); }
 });
 
-router.get("/telemetry/history", async (req, res, next) => {
+router.get("/telemetry/history", greenhouseMember, async (req, res, next) => {
   try {
     const limit = getLimit(req.query.limit);
     const [rows] = await pool.query(
@@ -52,7 +62,7 @@ router.get("/telemetry/history", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.get("/events", async (req, res, next) => {
+router.get("/events", greenhouseMember, async (req, res, next) => {
   try {
     const limit = getLimit(req.query.limit);
     const [rows] = await pool.query(
@@ -63,7 +73,7 @@ router.get("/events", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.get("/alerts", async (req, res, next) => {
+router.get("/alerts", greenhouseMember, async (req, res, next) => {
   try {
     const limit = getLimit(req.query.limit);
     const [rows] = await pool.query(
@@ -74,7 +84,7 @@ router.get("/alerts", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.get("/system/status", async (_req, res, next) => {
+router.get("/system/status", greenhouseMember, async (_req, res, next) => {
   try {
     const [rows] = await pool.query("SELECT esp32_status, updated_at FROM system_status WHERE id = 1");
     res.json({ data: rows[0] || { esp32_status: "UNKNOWN", updated_at: null }, mqtt: getMqttStatus() });

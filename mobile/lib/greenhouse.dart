@@ -341,6 +341,12 @@ class _GreenhouseDashboardState extends State<GreenhouseDashboard> {
                     label: const Text('Alerts'),
                   ),
                   TextButton.icon(
+                    onPressed: () =>
+                        context.go('/greenhouse/${widget.id}/assistant'),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Assistant'),
+                  ),
+                  TextButton.icon(
                     onPressed: () => context.go('/account'),
                     icon: const Icon(Icons.settings_outlined),
                     label: const Text('Account'),

@@ -4,6 +4,7 @@ const { getMqttStatus, pingMega } = require("./mqtt");
 const { authRoutes, requireAuth, requireGreenhouse, trustedOrigin, listSystems } = require("./auth");
 const plantRoutes = require("./plants");
 const { monitoringRoutes } = require("./monitoring");
+const assistantRoutes = require("./assistant");
 
 const router = express.Router();
 
@@ -11,6 +12,7 @@ router.use("/auth", authRoutes);
 router.get("/systems", requireAuth, listSystems);
 router.use(plantRoutes);
 router.use(monitoringRoutes);
+router.use(assistantRoutes);
 
 router.post("/mega/ping", trustedOrigin, requireGreenhouse(["OWNER", "OPERATOR"]), async (_req, res, next) => {
   try {

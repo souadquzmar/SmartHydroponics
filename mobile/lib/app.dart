@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'assistant_chat.dart';
 import 'greenhouse.dart';
 import 'monitoring_screens.dart';
 import 'session.dart';
@@ -91,6 +92,16 @@ class _HydroponicsAppState extends State<HydroponicsApp> {
                 path: 'alerts',
                 builder: (context, state) => startupOr(
                   () => GreenhouseAlerts(
+                    key: ValueKey(state.pathParameters['id']),
+                    session: widget.session,
+                    id: state.pathParameters['id']!,
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: 'assistant',
+                builder: (context, state) => startupOr(
+                  () => AssistantChat(
                     key: ValueKey(state.pathParameters['id']),
                     session: widget.session,
                     id: state.pathParameters['id']!,

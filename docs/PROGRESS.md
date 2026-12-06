@@ -58,3 +58,7 @@ Flutter web runs locally in the same origin as the API. Analysis, two Flutter te
 ## Phase 9 — Greenhouse screens
 
 Phase 9 screens are implemented and active locally. Flutter analysis, five tests, the JavaScript build, and authenticated Chrome checks passed. The UI includes the dashboard, plant selection, sensor history, read-only actuator activity, alerts and acknowledgment, account settings, and registration. Two simulated circulation pump events were verified in local MySQL. See [Phase 9 screen guide](PHASE_9_SCREENS.md). Real iPhone Safari verification remains pending. Phase 10 is the advisory AI assistant.
+
+## Phase 10 — Advisory greenhouse assistant
+
+The assistant is active locally in mock mode. Disposable MySQL tests verified system and session isolation, persisted turns, grounded simulator data, the external provider request shape, and failure handling against a local stub. Flutter analysis, six tests, the JavaScript release build, and an authenticated Chrome check passed. See [Phase 10 assistant guide](PHASE_10_ASSISTANT.md). A live external provider and real iPhone Safari remain unverified. Phase 11 is hardware integration.

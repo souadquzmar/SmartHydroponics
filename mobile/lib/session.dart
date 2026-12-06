@@ -28,10 +28,14 @@ class ApiClient {
     Map<String, dynamic>? body,
   ]) => _request('POST', path, body);
 
+  Future<Map<String, dynamic>> postChat(Map<String, dynamic> body) =>
+      _request('POST', 'ai/chat', body, const Duration(seconds: 20));
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, [
     Map<String, dynamic>? body,
+    Duration deadline = const Duration(seconds: 10),
   ]) async {
     final request = http.Request(method, _origin.resolve('/api/$path'));
     request.headers['Accept'] = 'application/json';
@@ -42,7 +46,7 @@ class ApiClient {
     final response = await (() async {
       final stream = await _client.send(request);
       return http.Response.fromStream(stream);
-    })().timeout(const Duration(seconds: 10));
+    })().timeout(deadline);
     if (response.statusCode >= 400) throw ApiError(response.statusCode);
     if (response.statusCode == 204) return {};
     return jsonDecode(response.body) as Map<String, dynamic>;
@@ -114,6 +118,18 @@ class SessionController extends ChangeNotifier {
 
   Future<Map<String, dynamic>> patch(String path) =>
       _withSession(() => _api.patch(path));
+
+  Future<Map<String, dynamic>> chat(
+    String systemId,
+    String message,
+    String? sessionId,
+  ) => _withSession(
+    () => _api.postChat({
+      'systemId': systemId,
+      'message': message,
+      'sessionId': ?sessionId,
+    }),
+  );
 
   Future<Map<String, dynamic>> savePlants(
     String systemId,

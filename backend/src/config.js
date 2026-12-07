@@ -23,6 +23,7 @@ module.exports = {
     username: required("MQTT_USERNAME"),
     password: required("MQTT_PASSWORD"),
     clientId: process.env.MQTT_CLIENT_ID || "hydroponic-backend",
+    legacyDeviceId: process.env.MQTT_LEGACY_DEVICE_ID || "esp32-gateway",
     timestampSkewMs: Number(process.env.MQTT_TIMESTAMP_SKEW_MS) > 0
       ? Number(process.env.MQTT_TIMESTAMP_SKEW_MS) : 300000,
     topic: process.env.MQTT_TOPIC || "greenhouse/#"

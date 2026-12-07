@@ -1,5 +1,5 @@
 const mqtt = require("mqtt");
-const { randomBytes } = require("node:crypto");
+const { randomBytes, randomUUID } = require("node:crypto");
 const config = require("./config");
 const { pool } = require("./db");
 const { ingestV1 } = require("./mqtt-v1");
@@ -9,6 +9,15 @@ let connected = false;
 let lastMessageAt = null;
 let commandReady = false;
 let pendingPing;
+const legacyMetrics = [
+  ["ph", "ph", 0, 14], ["tds", "tds", 0, 99999999],
+  ["waterTemperature", "waterTemp", -55, 125], ["airTemperature", "airTemp", -100, 150],
+  ["humidity", "humidity", 0, 100], ["lightIntensity", "ldr", 0, 4294967295],
+  ["flowLpm", "flowLpm", 0, 999999]
+];
+const legacyActuators = {
+  heater: "water_heater", light: "grow_lights", fan: "ventilation_fan", pump: "circulation_pump"
+};
 
 const COMMAND_TOPIC = "greenhouse/commands";
 const REPLY_TOPIC = "greenhouse/commands/reply";
@@ -67,6 +76,43 @@ function boolOrNull(value) {
   if (value === "ON") return true;
   if (value === "OFF") return false;
   return null;
+}
+
+function legacyFrame() {
+  return {
+    schemaVersion: 1,
+    deviceId: config.mqtt.legacyDeviceId,
+    messageId: randomUUID(),
+    timestamp: new Date().toISOString()
+  };
+}
+
+function mirrorLegacy(suffix, data, publishUpdate) {
+  return ingestV1(
+    `hydroponics/${data.deviceId}/${suffix}`,
+    Buffer.from(JSON.stringify(data)),
+    publishUpdate,
+    { legacy: true }
+  );
+}
+
+async function mirrorLegacyTelemetry(values, publishUpdate) {
+  const sensors = Object.fromEntries(legacyMetrics.map(([field, key, min, max]) => {
+    const value = numberOrNull(values[key]);
+    const valid = value !== null && value >= min && value <= max &&
+      (field !== "lightIntensity" || Number.isInteger(value));
+    return [field, valid ? value : null];
+  }));
+  const frame = legacyFrame();
+  await mirrorLegacy("telemetry", { ...frame, sensors }, publishUpdate);
+  const actuators = {};
+  for (const [field, key] of Object.entries(legacyActuators)) {
+    const state = values[field];
+    if (state === "ON" || state === "OFF" || state === "UNKNOWN") actuators[key] = { state };
+  }
+  if (Object.keys(actuators).length) {
+    await mirrorLegacy("actuators/state", { ...frame, actuators }, publishUpdate);
+  }
 }
 
 async function saveTelemetry(raw, values) {
@@ -140,21 +186,27 @@ async function handleMessage(topic, payload, publishUpdate) {
        ON DUPLICATE KEY UPDATE esp32_status = VALUES(esp32_status)`,
       [status]
     );
+    if (status === "ONLINE" || status === "OFFLINE") {
+      await mirrorLegacy("status", { ...legacyFrame(), state: status, sessionId: "legacy-uart" }, publishUpdate);
+    }
     return;
   }
 
   if (topic === "greenhouse/telemetry" && type === "DATA") {
     await saveTelemetry(raw, values);
+    await mirrorLegacyTelemetry(values, publishUpdate);
     return;
   }
 
   if (topic === "greenhouse/events" && type === "INFO") {
     await saveEvent(topic, raw, type, values);
+    await mirrorLegacy("events", { ...legacyFrame(), eventType: "legacy_info", subject: "gateway", details: { raw } }, publishUpdate);
     return;
   }
 
   if (topic === "greenhouse/alerts" && type === "ALERT") {
     await saveAlert(topic, raw, values);
+    await mirrorLegacy("events", { ...legacyFrame(), eventType: "legacy_alert", subject: "gateway", details: { raw } }, publishUpdate);
   }
 }
 

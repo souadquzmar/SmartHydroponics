@@ -62,3 +62,7 @@ Phase 9 screens are implemented and active locally. Flutter analysis, five tests
 ## Phase 10 — Advisory greenhouse assistant
 
 The assistant is active locally in mock mode. Disposable MySQL tests verified system and session isolation, persisted turns, grounded simulator data, the external provider request shape, and failure handling against a local stub. Flutter analysis, six tests, the JavaScript release build, and an authenticated Chrome check passed. See [Phase 10 assistant guide](PHASE_10_ASSISTANT.md). A live external provider and real iPhone Safari remain unverified. Phase 11 is hardware integration.
+
+## Phase 11 — Physical hardware integration
+
+Physical gateway mapping and legacy-to-dashboard ingestion are active locally. The Mega and both ESP32 Wi-Fi builds passed. A disposable MQTT smoke test verified the dashboard API with representative firmware messages. See [Phase 11 bench checklist](PHASE_11_HARDWARE.md). Windows detected virtual and Bluetooth ports only. Physical checks remain blocked until the boards are connected and an authenticated broker is reachable from the ESP32.

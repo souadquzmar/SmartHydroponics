@@ -108,12 +108,13 @@ void displayDosingMessage(const char* message) {
 
 void startWiFiConnection() {
 
-  Serial.println("\n[WiFi] Connecting to university network...");
+  Serial.println("\n[WiFi] Connecting to Wi-Fi...");
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
 
+#if WIFI_ENTERPRISE
   WiFi.begin(
     WIFI_SSID,
     WPA2_AUTH_PEAP,
@@ -121,6 +122,9 @@ void startWiFiConnection() {
     WIFI_USERNAME,
     WIFI_PASSWORD
   );
+#else
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+#endif
 
   lastWiFiAttempt = millis();
 }

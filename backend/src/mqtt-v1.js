@@ -44,7 +44,7 @@ async function saveStatus(deviceId, data) {
   return true;
 }
 
-async function saveActuators(deviceId, data, observed) {
+async function saveActuators(deviceId, data, observed, onlyTransitions) {
   if (!isObject(data.actuators)) return false;
   const entries = Object.entries(data.actuators).sort(([a], [b]) => a.localeCompare(b));
   if (!entries.length || entries.length > 30 || entries.some(([key, value]) =>
@@ -60,10 +60,12 @@ async function saveActuators(deviceId, data, observed) {
          ON DUPLICATE KEY UPDATE id = id`, [deviceId, key]
       );
       const [[actuator]] = await db.execute(
-        "SELECT CAST(id AS CHAR) AS id FROM actuators WHERE device_id = CAST(? AS UNSIGNED) AND actuator_key = ? FOR UPDATE",
+        "SELECT CAST(id AS CHAR) AS id, state, observed_at AS observedAt FROM actuators WHERE device_id = CAST(? AS UNSIGNED) AND actuator_key = ? FOR UPDATE",
         [deviceId, key]
       );
-      const isNew = await insertOnce(db,
+      if (onlyTransitions && actuator.observedAt && observed < actuator.observedAt) continue;
+      const unchanged = onlyTransitions && actuator.observedAt && actuator.state === value.state;
+      const isNew = unchanged || await insertOnce(db,
         `INSERT INTO actuator_events (actuator_id, message_id, observed_at, state, mode, reason, fault)
          VALUES (CAST(? AS UNSIGNED), ?, ?, ?, ?, ?, ?)`,
         [actuator.id, data.messageId, observed, value.state, value.mode ?? null, value.reason ?? null, value.fault ?? null]
@@ -86,7 +88,7 @@ async function saveActuators(deviceId, data, observed) {
   return true;
 }
 
-async function ingestV1(topic, payload, publishUpdate) {
+async function ingestV1(topic, payload, publishUpdate, { legacy = false } = {}) {
   const match = topicPattern.exec(topic);
   if (!match || payload.length > 8192) return false;
   const [, key, kind] = match;
@@ -98,12 +100,13 @@ async function ingestV1(topic, payload, publishUpdate) {
 
   const [[device]] = await pool.execute(
     `SELECT CAST(id AS CHAR) AS id, CAST(system_id AS CHAR) AS systemId FROM devices
-     WHERE device_key = ? AND BINARY device_key = ? AND is_active = TRUE AND system_id IS NOT NULL`,
-    [key, key]
+     WHERE device_key = ? AND BINARY device_key = ? AND is_active = TRUE AND system_id IS NOT NULL
+     ${legacy ? "AND system_id = (SELECT id FROM hydroponic_systems WHERE system_key = ?)" : ""}`,
+    [key, key, ...(legacy ? [config.auth.legacySystemKey] : [])]
   );
   if (!device) return false;
   if (kind === "status" || kind === "actuators/state") {
-    const accepted = kind === "status" ? await saveStatus(device.id, data) : await saveActuators(device.id, data, observed);
+    const accepted = kind === "status" ? await saveStatus(device.id, data) : await saveActuators(device.id, data, observed, legacy);
     if (accepted) publishUpdate(device.systemId, kind);
     return accepted;
   }

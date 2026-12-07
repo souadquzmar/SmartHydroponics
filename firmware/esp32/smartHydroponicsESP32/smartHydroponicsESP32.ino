@@ -346,7 +346,7 @@ void readMegaUART() {
   while (Serial2.available()) {
 
     char incoming = Serial2.read();
-
+    Serial.write(incoming);
     if (incoming == '\r') {
       continue;
     }

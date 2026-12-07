@@ -44,6 +44,7 @@ router.get("/health", async (_req, res) => {
   });
 });
 
+
 const greenhouseMember = requireGreenhouse();
 
 router.get("/telemetry/latest", greenhouseMember, async (_req, res, next) => {

@@ -1,6 +1,6 @@
-# Development progress
+﻿# Development progress
 
-## Phase 1 — Windows environment setup
+## Phase 1 â€” Windows environment setup
 
 Objective: verify the local tools needed for the backend and Android development.
 
@@ -27,42 +27,52 @@ Objective: verify the local tools needed for the backend and Android development
 
 Use `npm.cmd` and `code.cmd` on Windows PowerShell if execution policy blocks their PowerShell shims. Keep database, Wi-Fi, and broker credentials local.
 
-## Phase 2 — Architecture and communication design
+## Phase 2 â€” Architecture and communication design
 
 The current firmware and schema were inspected. See [Phase 2 design](PHASE_2_DESIGN.md) for MQTT and UART contracts, the relational model, REST and Socket.IO behavior, and the review checklist. Confirmed one greenhouse and TDS-only nutrient concentration reporting. Phase 2 approved by the user.
 
-## Phase 3 — Database and backend foundation
+## Phase 3 â€” Database and backend foundation
 
 Migrations, a single-greenhouse development seed, and the environment template are ready. Disposable MySQL and Mosquitto verification passed. See [Phase 3 local setup](PHASE_3_SETUP.md) for the SQL commands and expected health response. The user confirmed that the local migrations and seed succeeded. A follow-up request to the running local API confirmed database OK and MQTT connected. Phase 3 is complete. Phase 4 is next.
 
-## Phase 4 — Authentication and greenhouse access
+## Phase 4 â€” Authentication and greenhouse access
 
 Authentication, revocable JWT cookie sessions, and membership protection are implemented. The disposable MySQL HTTP checks passed. The migration was applied locally, the running backend can read the session table, the health endpoint reports database OK and MQTT connected, and a signed-out request returns HTTP 401. See [Phase 4 setup and Postman verification](PHASE_4_AUTH.md). Phase 5 started on request. Postman and browser checks remain pending.
 
-## Phase 5 — Plant management
+## Phase 5 â€” Plant management
 
 The catalog and greenhouse selections are implemented and disposable MySQL HTTP checks passed. Local activation was verified through the five image references, table grant, signed-out HTTP 401 and healthy database/MQTT connections. Phase 6 started after user confirmation to continue. See [Phase 5 setup](PHASE_5_PLANTS.md).
 
-## Phase 6 — MQTT and hardware simulation
+## Phase 6 â€” MQTT and hardware simulation
 
 The simulator, device-scoped MQTT ingestion, and migration 005 are active locally. All ten scenarios passed against disposable MySQL and Mosquitto. A local normal sample with TDS 750 ppm was verified in MySQL. See [Phase 6 simulator](PHASE_6_SIMULATOR.md). Phase 7 is live monitoring and alerts.
 
-## Phase 7 — Live monitoring and alerts
+## Phase 7 â€” Live monitoring and alerts
 
 System-scoped monitoring, Socket.IO, and alert evaluation are implemented. Disposable MySQL and Mosquitto integration tests passed. See [Phase 7 monitoring](PHASE_7_MONITORING.md) for endpoint and configuration details.
 
-## Phase 8 — Flutter web foundation
+## Phase 8 â€” Flutter web foundation
 
 Flutter web runs locally in the same origin as the API. Analysis, two Flutter tests, the production web build, and a headless Chrome check passed. Chrome rendered the protected route at a phone-sized viewport, called the live auth API, and redirected the signed-out session to sign-in. See [Phase 8 web setup](PHASE_8_WEB.md). iPhone Safari testing awaits a reachable deployment. Phase 9 is the full screen implementation.
 
-## Phase 9 — Greenhouse screens
+## Phase 9 â€” Greenhouse screens
 
 Phase 9 screens are implemented and active locally. Flutter analysis, five tests, the JavaScript build, and authenticated Chrome checks passed. The UI includes the dashboard, plant selection, sensor history, read-only actuator activity, alerts and acknowledgment, account settings, and registration. Two simulated circulation pump events were verified in local MySQL. See [Phase 9 screen guide](PHASE_9_SCREENS.md). Real iPhone Safari verification remains pending. Phase 10 is the advisory AI assistant.
 
-## Phase 10 — Advisory greenhouse assistant
+## Phase 10 â€” Advisory greenhouse assistant
 
 The assistant is active locally in mock mode. Disposable MySQL tests verified system and session isolation, persisted turns, grounded simulator data, the external provider request shape, and failure handling against a local stub. Flutter analysis, six tests, the JavaScript release build, and an authenticated Chrome check passed. See [Phase 10 assistant guide](PHASE_10_ASSISTANT.md). A live external provider and real iPhone Safari remain unverified. Phase 11 is hardware integration.
 
-## Phase 11 — Physical hardware integration
+## Phase 11 â€” Physical hardware integration
 
 Physical gateway mapping and legacy-to-dashboard ingestion are active locally. The Mega and both ESP32 Wi-Fi builds passed. A disposable MQTT smoke test verified the dashboard API with representative firmware messages. See [Phase 11 bench checklist](PHASE_11_HARDWARE.md). Windows detected virtual and Bluetooth ports only. Physical checks remain blocked until the boards are connected and an authenticated broker is reachable from the ESP32.
+
+The user subsequently confirmed the boards were connected and the local app worked. Phase 12 verified stored physical readings. The diagnostic round trip and offline operation still need a live bench check.
+
+## Phase 12 â€” System tests
+
+The local web entry point, signed-out access checks, database, backend syntax, and all six Flutter tests passed. The configured broker was unreachable. A follow-up confirmed MQTT diagnostic behavior with an isolated broker and test responder. The unused temporary HTTP hardware routes were removed and verified to return HTTP 404. See [the system test results](PHASE_12_SYSTEM_TESTS.md) for evidence and remaining checks.
+
+## Phase 13 â€” Deployment preparation and demonstration
+
+The [deployment and demonstration checklist](PHASE_13_DEPLOYMENT.md) is prepared. The local Flutter JavaScript release build passed. Deployment and iPhone Safari verification are pending.

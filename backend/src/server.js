@@ -28,28 +28,6 @@ async function main() {
     console.log(`[API] Listening on http://${config.host}:${config.port}`);
   });
 
-  // Receive sensor data from ESP32
-app.post("/api/hardware-test", (req, res) => {
-    testData = req.body;
-
-    console.log("Received from ESP32:", testData);
-
-    res.status(200).json({
-        success: true
-    });
-});
-
-// Allow Flutter or Chrome to read the data
-app.get("/api/hardware-test", (req, res) => {
-    res.json(testData);
-});
-
-// Test network connectivity
-app.get("/api/hardware-health", (req, res) => {
-    res.json({
-        status: "connected"
-    });
-});
   const live = startLive(server);
   app.locals.publishUpdate = live.publish;
   const stopAlerts = startAlerts(live.publish);

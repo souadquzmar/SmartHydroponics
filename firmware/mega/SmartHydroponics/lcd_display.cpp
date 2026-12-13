@@ -34,12 +34,12 @@ static void drawRow(uint8_t row, const LcdData &d) {
     case 0:
       formatValue(a, d.ph, 2);
       formatValue(b, d.tds, 0);
-      snprintf(text, sizeof(text), "pH:%-5s   TDS:%s", a, b);
+      snprintf(text, sizeof(text), "pH:%-5s TDS:%s", a, b);
       break;
     case 1:
       formatValue(a, d.waterTemp, 1);
       formatValue(b, d.humidity, 0);
-      snprintf(text, sizeof(text), "Water:%-5s Hum:%s", a, b);
+      snprintf(text, sizeof(text), "WT:%-4s  Hum:%s", a, b);
       break;
     case 2:
       snprintf(text, sizeof(text), "Dose:%s", d.dose);

@@ -10,7 +10,7 @@ function required(name, fallback) {
 
 module.exports = {
   port: Number(process.env.PORT || 3000),
-  host: process.env.HOST || "127.0.0.1",
+  host: process.env.HOST || "0.0.0.0",
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:5173",
   auth: {
     secret: process.env.AUTH_JWT_SECRET || "",

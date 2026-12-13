@@ -19,6 +19,7 @@
 #include "water_heater.h"
 #include "uart_mega.h"
 #include "automatic_dosing.h"
+#include "lcd_display.h"
 
 HydroTelemetry telemetry = {};
 AutomaticDoser doser;
@@ -195,10 +196,38 @@ void printStatus() {
 }
 
 // ---------------------------------------------------------------------------
+// 20x4 LCD
+// ---------------------------------------------------------------------------
+const char* lcdDoseName(DoserPump p) {
+  switch (p) {
+    case DP_PH_UP: return "pH+";
+    case DP_PH_DOWN: return "pH-";
+    case DP_NUTRIENT: return "NUT";
+    default: return "---";
+  }
+}
+
+void showOnLCD() {
+  LcdData d;
+  d.ph        = telemetry.ph;
+  d.tds       = telemetry.tds;
+  d.waterTemp = telemetry.waterTemp;
+  d.humidity  = telemetry.humidity;
+  d.pumpOn    = telemetry.pumpOn;
+  d.airPumpOn = isAirPumpRunning();
+  d.heaterOn  = telemetry.heaterOn;
+  d.fanOn     = telemetry.fanOn;
+  d.lightOn   = telemetry.lightOn;
+  d.dose      = lcdDoseName(doser.pump());
+  updateLCD(d);
+}
+
+// ---------------------------------------------------------------------------
 void setup() {
   Serial.begin(9600);
   doser.begin();          // dosing relays OFF as early as possible
   uartSetup();
+  initLCD();
   initFlowPump();         // starts circulation pump
   initDS18B20();
   initTDSEC();
@@ -274,4 +303,5 @@ void loop() {
   reportDoserChanges();         // INFO/ALERT,DOSER,... events
   readCommands();
   printStatus();
+  showOnLCD();
 }

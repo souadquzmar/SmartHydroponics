@@ -3,7 +3,7 @@
 namespace {
 constexpr byte FLOW_SENSOR_PIN = 2;
 constexpr byte PUMP_RELAY_PIN = 5;
-constexpr byte AIR_PUMP_RELAY_PIN = 22;   // CHECK: must be a free pin on your Mega
+constexpr byte AIR_PUMP_RELAY_PIN = 13;   // CHECK: must be a free pin on your Mega
 constexpr float CALIBRATION_FACTOR = 41.42f; // pulses per liter: calibrate for your sensor
 constexpr float MINIMUM_FLOW_LPM = 0.50f;
 constexpr unsigned long SAMPLE_INTERVAL_MS = 1000UL;

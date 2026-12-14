@@ -31,7 +31,6 @@ constexpr unsigned long STATUS_MS = 2000UL;
 
 static bool previousPumpRunning = false;
 static bool prevFlowOK = false;
-static bool flowEverConfirmed = false;
 
 // ---------------------------------------------------------------------------
 // Dosing interlock (required by automatic_dosing.h)
@@ -136,7 +135,6 @@ void readCommands() {
       buf[len] = '\0';
       if (DOSING_ENABLED && strcmp(buf, "RESET_DOSER") == 0) {
         doser.resetAfterInspection();
-        flowEverConfirmed = false;   // wait for confirmed flow again
         prevFlowOK = false;
         uartDoser("INFO", "RESET");
         Serial.println(F("DOSER RESET"));
@@ -276,24 +274,20 @@ void loop() {
   // --- dosing ---
   const bool flowOK = isPumpRunning() && isFlowConfirmedForDosing();
   // The pump is now timer-controlled. A scheduled OFF period is NOT a flow fault:
-  // re-arm the "wait for confirmed flow" logic so the doser holds quietly instead
-  // of latching a lockout, and so no FLOW_LOST alert is sent.
+  // so no FLOW_LOST alert is sent for it.
   if (DOSING_ENABLED && !isPumpScheduledOn()) {
-    flowEverConfirmed = false;
     prevFlowOK = false;
   }
   if (DOSING_ENABLED) {
-    if (flowOK && !prevFlowOK) { flowEverConfirmed = true; uartDoser("INFO", "FLOW_OK"); }
+    if (flowOK && !prevFlowOK) { uartDoser("INFO", "FLOW_OK"); }
     if (!flowOK && prevFlowOK) uartDoser("ALERT", "FLOW_LOST");
     prevFlowOK = flowOK;
   }
   if (!DOSING_ENABLED) {
     doser.stopForDisabledMode();
-  } else if (flowOK || flowEverConfirmed) {
-    // After flow was confirmed once, losing it makes update() latch a lockout.
-    doser.update(telemetry.ph, telemetry.tds);
   } else {
-    doser.holdUntilFlowConfirmed();        // first startup: wait quietly
+    // update() pauses dosing by itself whenever flow is not confirmed.
+    doser.update(telemetry.ph, telemetry.tds);
   }
 
   // --- ESP32 + USB ---

@@ -19,7 +19,7 @@ constexpr float DOSER_TDS_HIGH_PPM = 1000.0f;
 
 // At a measured 21 mL/s, 150 ms dispenses ~3.15 mL.
 // Verify that a short pulse actually makes this pump/relay dispense consistently.
-constexpr unsigned long DOSER_PULSE_MS = 150UL;
+constexpr unsigned long DOSER_PULSE_MS = 300UL;
 constexpr unsigned long DOSER_MIX_MS = 30000UL;
 constexpr unsigned long DOSER_STARTUP_MIX_MS = 30000UL;
 constexpr unsigned long DOSER_STABLE_MS = 5000UL;
@@ -59,9 +59,8 @@ public:
     candidate_ = DP_NONE;
   }
 
-  // During first circulation startup, hold every dosing output OFF without
-  // treating the normal zero-flow startup period as a permanent fault.
-  // Once flow has been established, a later flow loss causes a lockout instead.
+  // Hold every dosing output OFF while there is no confirmed flow.
+  // After flow returns, wait the startup mixing time again before dosing.
   void holdUntilFlowConfirmed() {
     if (state_ == DS_LOCKOUT) { allOff(); return; }
     allOff();
@@ -75,13 +74,15 @@ public:
   void update(float ph, float tdsPpm) {
     const unsigned long now = millis();
     if (state_ == DS_LOCKOUT) { allOff(); return; }
-    if (!dosingSafetyOK()) { lock(DF_SAFETY); return; }
+    // No confirmed flow: pause with all dosers OFF, resume when flow returns.
+    if (!dosingSafetyOK()) { holdUntilFlowConfirmed(); return; }
     if (!isfinite(ph) || !isfinite(tdsPpm) ||
         ph < DOSER_PH_SANITY_LOW || ph > DOSER_PH_SANITY_HIGH ||
         tdsPpm <= 0.0f || tdsPpm > DOSER_TDS_SANITY_HIGH) {
       lock(DF_BAD_SENSOR); return;
     }
-    if (tdsPpm > DOSER_TDS_HIGH_PPM) { lock(DF_TDS_HIGH); return; }
+    // High TDS (>= DOSER_TDS_HIGH_PPM) does not lock out. Nutrient is only dosed
+    // below DOSER_TDS_LOW_PPM, so none is added; pH correction continues.
 
     if (state_ == DS_PULSE) {
       if (now - stateSince_ >= DOSER_PULSE_MS) {
